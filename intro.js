@@ -13,8 +13,8 @@
   const GATHER_MAX_MS = 3200;
   const EXIT_MS = 1000;
   const TEXT = JP
-    ? { tag: "Easy Multi-Animal Tracking", enter: "サイトに入る", skip: "スキップ" }
-    : { tag: "Easy Multi-Animal Tracking", enter: "Enter the site", skip: "Skip intro" };
+    ? { tag: "MULTI-ANIMAL TRACKING SOFTWARE", enter: "サイトに入る", skip: "スキップ" }
+    : { tag: "MULTI-ANIMAL TRACKING SOFTWARE", enter: "Enter the site", skip: "Skip intro" };
 
   const overlay = document.createElement("div");
   overlay.className = "amd-intro";
