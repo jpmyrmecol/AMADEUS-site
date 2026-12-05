@@ -161,6 +161,13 @@ html.amadeus-intro::before {
   cursor: pointer;
 }
 .amd-intro__skip:hover { color: #fff; border-color: rgba(190, 225, 230, 0.6); }
+/* Once ENTER is offered, SKIP is redundant. */
+.amd-intro__skip { transition: opacity 0.5s ease, visibility 0s; }
+.amd-intro.is-ready .amd-intro__skip {
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.5s ease, visibility 0s 0.5s;
+}
 
 .amd-intro.is-leaving .amd-intro__title {
   transform: translate(-50%, -50%) scale(1.08);
