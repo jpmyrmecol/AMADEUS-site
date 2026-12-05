@@ -1,4 +1,4 @@
-/* AMADEUS opening sequence for /amadeus/: tracked "animals" (OBB + head arrow) wander under a lamp,
+/* AMADEUS opening sequence for /amadeus/: tracked fish (OBB + head arrow) wander under a lamp,
    then assemble into the wordmark. The home page (iframe behind the overlay) is revealed, then loaded for real. */
 (() => {
   "use strict";
@@ -139,6 +139,7 @@
         delay: Math.random() * 450,
         arrived: false,
         id: i + 1,
+        ph: Math.random() * Math.PI * 2,
       };
     });
   }
@@ -182,6 +183,7 @@
     }
 
     for (const a of agents) {
+      a.ph += dt * (2.5 + Math.min(a.speed, 150) * 0.12);   // tail beats faster when swimming fast
       if (phase === "wander") {
         // correlated random walk with stop-and-go, fleeing the lamp
         if (now < a.pauseUntil) { a.speed *= 0.85; }
@@ -226,17 +228,51 @@
     }
   }
 
+  // Slender teardrop fish; the rear of the body undulates and the tail fin follows the spine.
+  const FISH_N = 16;
+  const spine = Array.from({ length: FISH_N + 1 }, () => ({ x: 0, y: 0, half: 0 }));
+  function drawFish(L, W, phase) {
+    const amp = W * 0.32;
+    for (let i = 0; i <= FISH_N; i++) {
+      const t = i / FISH_N;                        // 0 = nose, 1 = tail root
+      const bend = Math.max(0, t - 0.35) / 0.65;   // front stays rigid
+      const p = spine[i];
+      p.x = L * (0.48 - t * 0.82);
+      p.y = amp * bend * bend * Math.sin(phase - t * 3.0);
+      p.half = W * 0.36 * (t < 0.3
+        ? Math.sqrt(Math.sin((t / 0.3) * Math.PI / 2))
+        : 0.28 + 0.72 * (1 - (t - 0.3) / 0.7));
+    }
+    const side = (s, i) => {
+      const q = spine[Math.min(FISH_N, i + 1)], r = spine[Math.max(0, i - 1)], p = spine[i];
+      const a = Math.atan2(q.y - r.y, q.x - r.x);
+      ctx.lineTo(p.x + Math.sin(a) * p.half * s, p.y - Math.cos(a) * p.half * s);
+    };
+    ctx.beginPath();
+    for (let i = 0; i <= FISH_N; i++) side(1, i);
+    for (let i = FISH_N; i >= 0; i--) side(-1, i);
+    ctx.closePath();
+    ctx.fill();
+    const e = spine[FISH_N], f = spine[FISH_N - 2];
+    const a = Math.atan2(e.y - f.y, e.x - f.x) + 0.35 * Math.sin(phase - 4.1);
+    const fl = L * 0.16, fs = 0.55;
+    const bx = e.x - Math.cos(a) * L * 0.03, by = e.y - Math.sin(a) * L * 0.03;
+    ctx.beginPath();
+    ctx.moveTo(bx, by);
+    ctx.lineTo(bx + Math.cos(a - fs) * fl, by + Math.sin(a - fs) * fl);
+    ctx.quadraticCurveTo(bx + Math.cos(a) * fl * 0.65, by + Math.sin(a) * fl * 0.65,
+                         bx + Math.cos(a + fs) * fl, by + Math.sin(a + fs) * fl);
+    ctx.closePath();
+    ctx.fill();
+  }
+
   function drawAgent(a, L, Wd, alpha, labelled) {
     ctx.save();
     ctx.translate(a.x, a.y);
     ctx.rotate(a.h);
     ctx.globalAlpha = alpha * 0.55;
     ctx.fillStyle = "#d7dfe2";
-    ctx.beginPath();
-    ctx.ellipse(-L * 0.28, 0, L * 0.2, Wd * 0.32, 0, 0, Math.PI * 2);
-    ctx.ellipse(L * 0.04, 0, L * 0.12, Wd * 0.2, 0, 0, Math.PI * 2);
-    ctx.ellipse(L * 0.3, 0, L * 0.12, Wd * 0.26, 0, 0, Math.PI * 2);
-    ctx.fill();
+    drawFish(L, Wd, a.ph);
     ctx.globalAlpha = alpha;
     ctx.strokeStyle = a.color;
     ctx.fillStyle = a.color;
@@ -280,7 +316,7 @@
     ctx.fillRect(0, 0, W, H);
 
     const scale = titleRect.width / 760;
-    const L = Math.max(9, 15 * scale), Wd = L * 0.45;
+    const L = Math.max(9, 15 * scale), Wd = L * 0.3;
     const t = now - phaseStart;
     let fade = 1;
     if (phase === "formed" || phase === "exit") fade = Math.max(0, 1 - (phase === "formed" ? t : 1200) / 1200);
