@@ -45,7 +45,6 @@
   let titleRect = null;
   let agents = [];
   let targetsReady = false;
-  let gatherRequested = false;
   let phase = "wander";            // wander -> gather -> formed -> exit
   let phaseStart = performance.now();
   let start = phaseStart;
@@ -184,7 +183,7 @@
     light.x += (light.tx - light.x) * Math.min(1, dt * 6);
     light.y += (light.ty - light.y) * Math.min(1, dt * 6);
 
-    if (phase === "wander" && targetsReady && (gatherRequested || t > WANDER_MS)) setPhase("gather", now);
+    if (phase === "wander" && targetsReady && t > WANDER_MS) setPhase("gather", now);   // fixed time, taps do not hurry it
     if (phase === "gather") {
       const done = agents.every(a => a.arrived);
       if (done || t > GATHER_MAX_MS) setPhase("formed", now);
@@ -501,13 +500,13 @@
     light.tx = e.clientX - ox;
     light.ty = e.clientY - oy;
   });
+  // A tap moves the searchlight there (the fish flee from it); after ENTER appears it enters.
   overlay.addEventListener("pointerdown", e => {
     if (e.target === skipBtn) return;
     light.user = true;
     light.tx = e.clientX - ox;
     light.ty = e.clientY - oy;
-    if (phase === "wander") gatherRequested = true;
-    else if (phase === "formed" && overlay.classList.contains("is-ready") && e.target !== enterBtn) enter(e.clientX - ox, e.clientY - oy);
+    if (phase === "formed" && overlay.classList.contains("is-ready") && e.target !== enterBtn) enter(e.clientX - ox, e.clientY - oy);
   });
   enterBtn.addEventListener("click", () => {
     const r = enterBtn.getBoundingClientRect();
