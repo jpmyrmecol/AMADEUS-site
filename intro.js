@@ -7,13 +7,14 @@
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
   const HOME = "/";
   const JP = root.lang === "ja";
-  const WORDMARK_SRC = "/assets/wordmark.png";
-  const WANDER_MS = 2600;
+  const WORDMARK_SRC = "/assets/wordmark_intro.webp";
+  const WORDMARK_ASPECT = 429 / 1200;
+  const WANDER_MS = 5000;
   const GATHER_MAX_MS = 3200;
   const EXIT_MS = 1000;
   const TEXT = JP
-    ? { tag: "Easy Multi-Animal Tracking", hint: "ライトを動かす or クリックで集合", enter: "サイトに入る", skip: "スキップ" }
-    : { tag: "Easy Multi-Animal Tracking", hint: "MOVE THE LIGHT · CLICK TO ASSEMBLE", enter: "Enter the site", skip: "Skip intro" };
+    ? { tag: "Easy Multi-Animal Tracking", enter: "サイトに入る", skip: "スキップ" }
+    : { tag: "Easy Multi-Animal Tracking", enter: "Enter the site", skip: "Skip intro" };
 
   const overlay = document.createElement("div");
   overlay.className = "amd-intro";
@@ -21,7 +22,6 @@
   overlay.setAttribute("aria-label", "AMADEUS");
   overlay.innerHTML = `
     <canvas class="amd-intro__canvas" aria-hidden="true"></canvas>
-    <p class="amd-intro__hud amd-intro__hint" aria-hidden="true">${TEXT.hint}</p>
     <div class="amd-intro__title">
       <img class="amd-intro__wordmark" src="${WORDMARK_SRC}" alt="AMADEUS" width="1200" height="429">
       <p class="amd-intro__tagline"></p>
@@ -41,6 +41,8 @@
   let W = 0, H = 0, dpr = 1;
   let titleRect = null;
   let agents = [];
+  let targetsReady = false;
+  let gatherRequested = false;
   let phase = "wander";            // wander -> gather -> formed -> exit
   let phaseStart = performance.now();
   let start = phaseStart;
@@ -63,7 +65,7 @@
       left: box.left,
       top: box.top,
       width: box.width,
-      height: box.width * wordmark.naturalHeight / wordmark.naturalWidth,
+      height: box.width * WORDMARK_ASPECT,
     };
   }
 
@@ -106,22 +108,45 @@
     return picked.map(p => ({ u: p[0] / sw, v: p[1] / sh, color: `rgb(${p[2]},${p[3]},${p[4]})` }));
   }
 
+  // Colour along the wordmark's gradient, used until the real pixel colour is known.
+  const GRADIENT = [[0, 0, 200, 255], [0.45, 10, 80, 255], [0.6, 138, 31, 176], [0.72, 255, 16, 64], [1, 255, 64, 16]];
+  function gradientColor(u) {
+    let i = 1;
+    while (i < GRADIENT.length - 1 && u > GRADIENT[i][0]) i++;
+    const [u0, ...c0] = GRADIENT[i - 1], [u1, ...c1] = GRADIENT[i];
+    const k = (u - u0) / (u1 - u0);
+    return `rgb(${c0.map((c, j) => Math.round(c + (c1[j] - c) * k)).join(",")})`;
+  }
+
   function makeAgents() {
     const n = W < 640 ? 120 : 220;
-    const targets = sampleWordmark(n);
-    agents = targets.map((t, i) => ({
-      ...t,
-      x: Math.random() * W,
-      y: Math.random() * H,
-      h: Math.random() * Math.PI * 2,
-      turn: 0,
-      speed: 40 + Math.random() * 60,
-      cruise: 50 + Math.random() * 70,
-      pauseUntil: 0,
-      delay: Math.random() * 450,
-      arrived: false,
-      id: i + 1,
-    }));
+    agents = Array.from({ length: n }, (_, i) => {
+      const u = Math.random();
+      return {
+        u, v: 0.5, color: gradientColor(u),
+        x: Math.random() * W,
+        y: Math.random() * H,
+        h: Math.random() * Math.PI * 2,
+        turn: 0,
+        speed: 40 + Math.random() * 60,
+        cruise: 50 + Math.random() * 70,
+        pauseUntil: 0,
+        delay: Math.random() * 450,
+        arrived: false,
+        id: i + 1,
+      };
+    });
+  }
+
+  // Pair agents with wordmark targets left-to-right so their placeholder colours stay put.
+  function assignTargets() {
+    const targets = sampleWordmark(agents.length).sort((a, b) => a.u - b.u);
+    const order = agents.slice().sort((a, b) => a.u - b.u);
+    order.forEach((a, i) => {
+      const t = targets[Math.floor(i * targets.length / order.length)];
+      a.u = t.u; a.v = t.v; a.color = t.color;
+    });
+    targetsReady = true;
   }
 
   function targetOf(a) {
@@ -145,7 +170,7 @@
     light.x += (light.tx - light.x) * Math.min(1, dt * 6);
     light.y += (light.ty - light.y) * Math.min(1, dt * 6);
 
-    if (phase === "wander" && t > WANDER_MS) setPhase("gather", now);
+    if (phase === "wander" && targetsReady && (gatherRequested || t > WANDER_MS)) setPhase("gather", now);
     if (phase === "gather") {
       const done = agents.every(a => a.arrived);
       if (done || t > GATHER_MAX_MS) setPhase("formed", now);
@@ -353,7 +378,7 @@
     light.user = true;
     light.tx = e.clientX;
     light.ty = e.clientY;
-    if (phase === "wander") setPhase("gather", performance.now());
+    if (phase === "wander") gatherRequested = true;
     else if (phase === "formed" && overlay.classList.contains("is-ready") && e.target !== enterBtn) enter(e.clientX, e.clientY);
   });
   enterBtn.addEventListener("click", () => {
@@ -365,12 +390,16 @@
   window.addEventListener("resize", resize);
   reducedMotion.addEventListener("change", onMotionPreferenceChange);
 
-  wordmark.decode().then(() => {
-    resize();
-    light.x = light.tx = W / 2;
-    light.y = light.ty = H / 2;
-    makeAgents();
-    start = last = phaseStart = performance.now();
-    raf = requestAnimationFrame(frame);
-  }, finish);
+  // Start at once; the wordmark only matters when the animals gather.
+  resize();
+  light.x = light.tx = W / 2;
+  light.y = light.ty = H / 2;
+  makeAgents();
+  start = last = phaseStart = performance.now();
+  raf = requestAnimationFrame(frame);
+
+  // Load the home page behind the overlay only after the wordmark, so they don't compete.
+  const home = document.querySelector(".amd-home");
+  const loadHome = () => { if (home && !home.src) home.src = home.dataset.src; };
+  wordmark.decode().then(() => { assignTargets(); loadHome(); }, finish);
 })();

@@ -1,4 +1,4 @@
-/* AMADEUS opening sequence (shown once per browser session). */
+/* AMADEUS opening sequence (/amadeus/). */
 html.amadeus-intro { overflow: hidden; }
 
 /* Covers the page until intro.js mounts the overlay; fades out on its own if the script never runs. */
@@ -46,26 +46,6 @@ html.amadeus-intro::before {
     repeating-linear-gradient(to bottom, rgba(255, 255, 255, 0.025) 0 1px, transparent 1px 3px),
     radial-gradient(ellipse at center, transparent 45%, rgba(0, 0, 0, 0.75) 100%);
 }
-
-.amd-intro__hud {
-  position: absolute;
-  z-index: 2;
-  margin: 0;
-  font-size: clamp(0.62rem, 1.1vw, 0.75rem);
-  line-height: 1.7;
-  letter-spacing: 0.14em;
-  color: rgba(190, 225, 230, 0.62);
-  pointer-events: none;
-}
-.amd-intro__hint {
-  bottom: 4.2rem;
-  left: 50%;
-  transform: translateX(-50%);
-  white-space: nowrap;
-  animation: amd-blink 1.6s ease-in-out infinite;
-  transition: opacity 0.5s ease;
-}
-.amd-intro.is-gathering .amd-intro__hint { opacity: 0; }
 
 .amd-intro__title {
   position: absolute;
@@ -184,7 +164,6 @@ html.amadeus-intro::before {
   transition: transform 0.9s cubic-bezier(.6, 0, .2, 1), opacity 0.7s ease;
 }
 .amd-intro.is-leaving .amd-intro__enter,
-.amd-intro.is-leaving .amd-intro__hint,
 .amd-intro.is-leaving .amd-intro__skip { opacity: 0; transition: opacity 0.3s ease; }
 
 @keyframes amd-blink { 50% { opacity: 0.25; } }
