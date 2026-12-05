@@ -12,8 +12,8 @@
   const GATHER_MAX_MS = 3200;
   const EXIT_MS = 1000;
   const TEXT = JP
-    ? { tag: "アノテーション不要の多個体追跡", hint: "ライトを動かす or クリックで集合", enter: "サイトに入る", skip: "スキップ" }
-    : { tag: "ANNOTATION-FREE MULTI-ANIMAL TRACKING", hint: "MOVE THE LIGHT · CLICK TO ASSEMBLE", enter: "Enter the site", skip: "Skip intro" };
+    ? { tag: "Easy Multi-Animal Tracking", hint: "ライトを動かす or クリックで集合", enter: "サイトに入る", skip: "スキップ" }
+    : { tag: "Easy Multi-Animal Tracking", hint: "MOVE THE LIGHT · CLICK TO ASSEMBLE", enter: "Enter the site", skip: "Skip intro" };
 
   const overlay = document.createElement("div");
   overlay.className = "amd-intro";
@@ -32,6 +32,7 @@
 
   const canvas = overlay.querySelector("canvas");
   const ctx = canvas.getContext("2d");
+  const title = overlay.querySelector(".amd-intro__title");
   const wordmark = overlay.querySelector(".amd-intro__wordmark");
   const tagline = overlay.querySelector(".amd-intro__tagline");
   const enterBtn = overlay.querySelector(".amd-intro__enter");
@@ -55,7 +56,15 @@
     canvas.width = Math.round(W * dpr);
     canvas.height = Math.round(H * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    titleRect = wordmark.getBoundingClientRect();
+    // Measure the untransformed title box, not the wordmark image: the image's reveal
+    // (clip-path / transform) makes its box unreliable in iOS Safari.
+    const box = title.getBoundingClientRect();
+    titleRect = {
+      left: box.left,
+      top: box.top,
+      width: box.width,
+      height: box.width * wordmark.naturalHeight / wordmark.naturalWidth,
+    };
   }
 
   /* Sample opaque wordmark pixels -> normalized targets with their own colour. */
