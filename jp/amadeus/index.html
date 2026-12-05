@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="ja" class="amadeus-intro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script>
+if (location.hostname === "jpmyrmecol.github.io") {
+  location.replace("https://amadeus.jpmyrmecol.com/jp/amadeus/");
+} else if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
+  location.replace("/jp/");
+}
+</script>
+<title>AMADEUS</title>
+<meta name="robots" content="noindex">
+<link rel="canonical" href="https://amadeus.jpmyrmecol.com/jp/">
+<link rel="icon" href="/assets/icon.png">
+<link rel="preload" href="/assets/wordmark_intro.webp" as="image" type="image/webp" fetchpriority="high">
+<link rel="stylesheet" href="/intro.css?v=8">
+<script src="/intro.js?v=15" defer></script>
+</head>
+<body>
+<iframe class="amd-home" data-src="/jp/" title="AMADEUS" tabindex="-1" aria-hidden="true"></iframe>
+</body>
+</html>

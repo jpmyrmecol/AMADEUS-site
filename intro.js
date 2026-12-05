@@ -5,8 +5,8 @@
 
   const root = document.documentElement;
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
-  const HOME = "/";
   const JP = root.lang === "ja";
+  const HOME = JP ? "/jp/" : "/";   // /jp/amadeus/ opens the Japanese home page
   const WORDMARK_SRC = "/assets/wordmark_intro.webp";
   const WORDMARK_ASPECT = 429 / 1200;
   const WANDER_MS = 5000;
