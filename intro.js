@@ -12,6 +12,9 @@
   const WANDER_MS = 5000;
   const GATHER_MAX_MS = 3200;
   const EXIT_MS = 1000;
+  const BEAT_PER_SPEED = 0.12;   // rad/s of tail beat per px/s of swimming speed (60 px/s ≈ 1.1 Hz)
+  const BEAT_MAX = 24;           // ≈ 3.8 Hz: the readable ceiling, used while gathering
+  const BEAT_IDLE = 2.5;         // slow sway when paused or settled in the logo
   const TEXT = JP
     ? { tag: "MULTI-ANIMAL TRACKING SOFTWARE", enter: "サイトに入る", skip: "スキップ" }
     : { tag: "MULTI-ANIMAL TRACKING SOFTWARE", enter: "Enter the site", skip: "Skip intro" };
@@ -57,7 +60,7 @@
     const view = overlay.getBoundingClientRect();
     ox = view.left;
     oy = view.top;
-    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    dpr = Math.min(window.devicePixelRatio || 1, 1.5);   // thin strokes stay crisp enough; far fewer pixels
     W = view.width;
     H = view.height;
     canvas.width = Math.round(W * dpr);
@@ -72,6 +75,8 @@
       width: box.width,
       height: box.width * WORDMARK_ASPECT,
     };
+    buildFishGeometry();
+    buildLamp();
   }
 
   /* Sample opaque wordmark pixels -> normalized targets with their own colour. */
@@ -110,7 +115,7 @@
       }
       if (ok) { grid.set(cy * cols + cx, p); picked.push(p); }
     }
-    return picked.map(p => ({ u: p[0] / sw, v: p[1] / sh, color: `rgb(${p[2]},${p[3]},${p[4]})` }));
+    return picked.map(p => ({ u: p[0] / sw, v: p[1] / sh, ci: colorIndex(p[2], p[3], p[4]) }));
   }
 
   // Colour along the wordmark's gradient, used until the real pixel colour is known.
@@ -120,30 +125,35 @@
     while (i < GRADIENT.length - 1 && u > GRADIENT[i][0]) i++;
     const [u0, ...c0] = GRADIENT[i - 1], [u1, ...c1] = GRADIENT[i];
     const k = (u - u0) / (u1 - u0);
-    return `rgb(${c0.map((c, j) => Math.round(c + (c1[j] - c) * k)).join(",")})`;
+    const [r, g, b] = c0.map((c, j) => c + (c1[j] - c) * k);
+    return colorIndex(r, g, b);
   }
+
 
   function makeAgents() {
     const n = W < 640 ? 120 : 220;
     agents = Array.from({ length: n }, (_, i) => {
       const u = Math.random();
+      const vigor = 0.6 + Math.random() * 0.9;   // individual speed: 0.6x .. 1.5x
       return {
-        u, v: 0.5, color: gradientColor(u),
+        u, v: 0.5, ci: gradientColor(u), level: 0,
         x: Math.random() * W,
         y: Math.random() * H,
         h: Math.random() * Math.PI * 2,
         turn: 0,
-        speed: 40 + Math.random() * 60,
-        cruise: 50 + Math.random() * 70,
+        vigor,
+        speed: 50 * vigor,
+        cruise: (45 + Math.random() * 30) * vigor,
         pauseUntil: 0,
         delay: Math.random() * 450,
         arrived: false,
         id: i + 1,
+        label: String(i + 1).padStart(3, "0"),
         ph: Math.random() * Math.PI * 2,
-        eff: 0,          // swimming effort 0..1 (fleeing / gathering), drives tail-beat rate and amplitude
-        burst: false,
+        beat: 0,         // tail-beat rate (rad/s), smoothed
       };
     });
+    drawOrder = agents.slice();
   }
 
   // Pair agents with wordmark targets left-to-right so their placeholder colours stay put.
@@ -152,13 +162,9 @@
     const order = agents.slice().sort((a, b) => a.u - b.u);
     order.forEach((a, i) => {
       const t = targets[Math.floor(i * targets.length / order.length)];
-      a.u = t.u; a.v = t.v; a.color = t.color;
+      a.u = t.u; a.v = t.v; a.ci = t.ci;
     });
     targetsReady = true;
-  }
-
-  function targetOf(a) {
-    return { x: titleRect.left + a.u * titleRect.width, y: titleRect.top + a.v * titleRect.height };
   }
 
   function angleDiff(a, b) {
@@ -185,10 +191,12 @@
     }
 
     for (const a of agents) {
-      // calm cruising beats slowly; fleeing the light or gathering beats hard and fast
-      a.eff += ((a.burst ? 1 : 0) - a.eff) * Math.min(1, dt * 6);
-      a.burst = false;
-      a.ph += dt * (3 + Math.min(a.speed, 120) * 0.05 + a.eff * 20);
+      // Tail beat is proportional to swimming speed; while gathering (very fast) it is held
+      // at a fixed, still-readable maximum. A settled or paused fish keeps a slow idle sway.
+      const gathering = phase !== "wander" && !a.arrived && a.speed > 0;
+      const beatTarget = gathering ? BEAT_MAX : Math.min(BEAT_MAX, Math.max(BEAT_IDLE, a.speed * BEAT_PER_SPEED));
+      a.beat += (beatTarget - a.beat) * Math.min(1, dt * 6);
+      a.ph += a.beat * dt;
       if (phase === "wander") {
         // correlated random walk with stop-and-go, fleeing the lamp
         if (now < a.pauseUntil) { a.speed *= 0.85; }
@@ -202,9 +210,8 @@
         const dx = a.x - light.x, dy = a.y - light.y, d = Math.hypot(dx, dy);
         if (d < 170) {
           a.h += angleDiff(a.h, Math.atan2(dy, dx)) * dt * 6;
-          a.speed = Math.max(a.speed, 140 * (1 - d / 170) + 40);
+          a.speed = Math.max(a.speed, (140 * (1 - d / 170) + 40) * a.vigor);
           a.pauseUntil = 0;
-          a.burst = true;
         }
         // keep inside the viewport
         const m = 30;
@@ -212,8 +219,9 @@
           a.h += angleDiff(a.h, Math.atan2(H / 2 - a.y, W / 2 - a.x)) * dt * 4;
         }
       } else {
-        const tg = targetOf(a);
-        const dx = tg.x - a.x, dy = tg.y - a.y, d = Math.hypot(dx, dy);
+        const dx = titleRect.left + a.u * titleRect.width - a.x;
+        const dy = titleRect.top + a.v * titleRect.height - a.y;
+        const d = Math.hypot(dx, dy);
         if (phase === "gather" && t < a.delay) {
           a.speed *= 0.9;
         } else if (d < 14) {
@@ -226,8 +234,7 @@
           const turnMax = 9 * dt;
           const diff = angleDiff(a.h, Math.atan2(dy, dx));
           a.h += Math.max(-turnMax, Math.min(turnMax, diff));
-          a.speed = Math.min(900, Math.max(80, d * 2.6));
-          a.burst = true;
+          a.speed = Math.min(900, Math.max(80, d * 2.6)) * (0.75 + 0.25 * a.vigor);
         }
       }
       a.x += Math.cos(a.h) * a.speed * dt;
@@ -235,123 +242,196 @@
     }
   }
 
-  // Slender teardrop fish; the rear of the body undulates and the tail fin follows the spine.
-  const FISH_N = 16;
-  const spine = Array.from({ length: FISH_N + 1 }, () => ({ x: 0, y: 0, half: 0 }));
-  function drawFish(L, W, phase, eff) {
-    const amp = W * (0.26 + 0.14 * eff);
+  /* ---------- rendering (batched; geometry shared by all fish) ---------- */
+
+  // Fish outline: N spine samples from nose (t=0) to tail root (t=1). Everything that depends
+  // only on t and the fish size is precomputed in resize(); per fish only N sines remain.
+  const FISH_N = 8;
+  const fishX = new Float32Array(FISH_N + 1);     // local x of each spine sample
+  const fishHalf = new Float32Array(FISH_N + 1);  // half width of the body there
+  const fishBend = new Float32Array(FISH_N + 1);  // bend weight (front stays rigid)
+  const fishLag = new Float32Array(FISH_N + 1);   // wave phase lag along the body
+  const sideY = new Float32Array(FISH_N + 1);     // scratch: lateral offset per sample
+  const FIN_C = Math.cos(0.55), FIN_S = Math.sin(0.55);
+  let fishL = 15, fishW = 4.5;
+
+  function buildFishGeometry() {
+    const scale = titleRect.width / 760;
+    fishL = Math.max(9, 15 * scale);
+    fishW = fishL * 0.3;
     for (let i = 0; i <= FISH_N; i++) {
-      const t = i / FISH_N;                        // 0 = nose, 1 = tail root
-      const bend = Math.max(0, t - 0.35) / 0.65;   // front stays rigid
-      const p = spine[i];
-      p.x = L * (0.48 - t * 0.82);
-      p.y = amp * bend * bend * Math.sin(phase - t * 3.0);
-      p.half = W * 0.36 * (t < 0.3
+      const t = i / FISH_N;
+      const bend = Math.max(0, t - 0.35) / 0.65;
+      fishX[i] = fishL * (0.48 - t * 0.82);
+      fishBend[i] = bend * bend;
+      fishLag[i] = t * 3.0;
+      fishHalf[i] = fishW * 0.36 * (t < 0.3
         ? Math.sqrt(Math.sin((t / 0.3) * Math.PI / 2))
         : 0.28 + 0.72 * (1 - (t - 0.3) / 0.7));
     }
-    const side = (s, i) => {
-      const q = spine[Math.min(FISH_N, i + 1)], r = spine[Math.max(0, i - 1)], p = spine[i];
-      const a = Math.atan2(q.y - r.y, q.x - r.x);
-      ctx.lineTo(p.x + Math.sin(a) * p.half * s, p.y - Math.cos(a) * p.half * s);
-    };
-    ctx.beginPath();
-    for (let i = 0; i <= FISH_N; i++) side(1, i);
-    for (let i = FISH_N; i >= 0; i--) side(-1, i);
-    ctx.closePath();
-    ctx.fill();
-    const e = spine[FISH_N], f = spine[FISH_N - 2];
-    const a = Math.atan2(e.y - f.y, e.x - f.x) + 0.35 * Math.sin(phase - 4.1);
-    const fl = L * 0.16, fs = 0.55;
-    const bx = e.x - Math.cos(a) * L * 0.03, by = e.y - Math.sin(a) * L * 0.03;
-    ctx.beginPath();
-    ctx.moveTo(bx, by);
-    ctx.lineTo(bx + Math.cos(a - fs) * fl, by + Math.sin(a - fs) * fl);
-    ctx.quadraticCurveTo(bx + Math.cos(a) * fl * 0.65, by + Math.sin(a) * fl * 0.65,
-                         bx + Math.cos(a + fs) * fl, by + Math.sin(a + fs) * fl);
-    ctx.closePath();
-    ctx.fill();
   }
 
-  function drawAgent(a, L, Wd, alpha, labelled) {
-    ctx.save();
-    ctx.translate(a.x, a.y);
-    ctx.rotate(a.h);
-    ctx.globalAlpha = alpha * 0.55;
-    ctx.fillStyle = "#d7dfe2";
-    drawFish(L, Wd, a.ph, a.eff);
-    ctx.globalAlpha = alpha;
-    ctx.strokeStyle = a.color;
-    ctx.fillStyle = a.color;
-    ctx.lineWidth = 1.3;
-    ctx.strokeRect(-L / 2, -Wd / 2, L, Wd);
-    ctx.beginPath();
-    ctx.moveTo(L / 2 + L * 0.42, 0);
-    ctx.lineTo(L / 2, -Wd * 0.5);
-    ctx.lineTo(L / 2, Wd * 0.5);
-    ctx.closePath();
-    ctx.globalAlpha = alpha * 0.8;
-    ctx.fill();
-    ctx.restore();
-    if (labelled) {
-      ctx.globalAlpha = alpha * 0.8;
-      ctx.fillStyle = a.color;
-      ctx.fillText(String(a.id).padStart(3, "0"), a.x + L * 0.7, a.y - L * 0.6);
-    }
-  }
-
-  function draw(now) {
-    ctx.globalAlpha = 1;
-    ctx.fillStyle = "#04070a";
-    ctx.fillRect(0, 0, W, H);
-
-    // faint arena grid
-    ctx.strokeStyle = "rgba(120, 190, 200, 0.05)";
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    for (let x = (W / 2) % 48; x < W; x += 48) { ctx.moveTo(x + 0.5, 0); ctx.lineTo(x + 0.5, H); }
-    for (let y = (H / 2) % 48; y < H; y += 48) { ctx.moveTo(0, y + 0.5); ctx.lineTo(W, y + 0.5); }
-    ctx.stroke();
-
-    // the lamp
-    const R = Math.max(W, H) * 0.42;
-    const g = ctx.createRadialGradient(light.x, light.y, 0, light.x, light.y, R);
+  // The lamp is a pre-rendered radial sprite, blitted each frame instead of a full-screen gradient fill.
+  const lamp = document.createElement("canvas");
+  let lampR = 0;
+  function buildLamp() {
+    lampR = Math.max(W, H) * 0.42;
+    const size = Math.ceil(lampR * 2 * Math.min(dpr, 1));   // a soft glow needs no hi-dpi pixels
+    lamp.width = lamp.height = size;
+    const lc = lamp.getContext("2d");
+    const g = lc.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
     g.addColorStop(0, "rgba(255, 214, 150, 0.20)");
     g.addColorStop(0.35, "rgba(230, 168, 60, 0.07)");
     g.addColorStop(1, "rgba(230, 168, 60, 0)");
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, W, H);
+    lc.fillStyle = g;
+    lc.fillRect(0, 0, size, size);
+  }
 
-    const scale = titleRect.width / 760;
-    const L = Math.max(9, 15 * scale), Wd = L * 0.3;
-    const t = now - phaseStart;
-    let fade = 1;
-    if (phase === "formed" || phase === "exit") fade = Math.max(0, 1 - (phase === "formed" ? t : 1200) / 1200);
-    ctx.font = `${Math.max(8, 9 * scale)}px ui-monospace, Consolas, monospace`;
+  // Box colours are quantised to a small palette and fish are drawn grouped by
+  // (colour, brightness level): one stroke + one fill call per group instead of per fish.
+  const LEVELS = 4;                                  // brightness levels under the lamp
+  const palette = [];                                // colour strings
+  const paletteIndex = new Map();
+  function colorIndex(r, g, b) {
+    const q = (v) => Math.min(255, Math.round(v / 24) * 24);
+    const key = `rgb(${q(r)},${q(g)},${q(b)})`;
+    let i = paletteIndex.get(key);
+    if (i === undefined) { i = palette.length; palette.push(key); paletteIndex.set(key, i); }
+    return i;
+  }
+  let drawOrder = [];
 
-    for (const a of agents) {
-      const d = Math.hypot(a.x - light.x, a.y - light.y);
-      const lit = phase === "wander" ? 0.3 + 0.7 * Math.max(0, 1 - d / (R * 0.9)) : 1;
-      if (fade > 0) drawAgent(a, L, Wd, lit * fade, phase === "wander" && a.id % 11 === 0 && lit > 0.5);
+  function addBody(a) {
+    const c = Math.cos(a.h), s = Math.sin(a.h), x0 = a.x, y0 = a.y;
+    const amp = fishW * (0.24 + 0.16 * Math.min(1, a.beat / BEAT_MAX));
+    for (let i = 0; i <= FISH_N; i++) sideY[i] = amp * fishBend[i] * Math.sin(a.ph - fishLag[i]);
+    // upper edge nose -> tail, lower edge tail -> nose (lateral offset only: bends are small)
+    for (let i = 0; i <= FISH_N; i++) {
+      const lx = fishX[i], ly = sideY[i] - fishHalf[i];
+      if (i === 0) ctx.moveTo(x0 + lx * c - ly * s, y0 + lx * s + ly * c);
+      else ctx.lineTo(x0 + lx * c - ly * s, y0 + lx * s + ly * c);
     }
+    for (let i = FISH_N; i >= 0; i--) {
+      const lx = fishX[i], ly = sideY[i] + fishHalf[i];
+      ctx.lineTo(x0 + lx * c - ly * s, y0 + lx * s + ly * c);
+    }
+    ctx.closePath();
+    // tail fin: a small triangle along the last spine segment, swinging a little behind the body
+    const ex = fishX[FISH_N], ey = sideY[FISH_N];
+    let dx = ex - fishX[FISH_N - 2], dy = ey - sideY[FISH_N - 2];
+    const inv = 1 / Math.hypot(dx, dy); dx *= inv; dy *= inv;
+    const w = 0.35 * Math.sin(a.ph - 4.1), wc = 1 - w * w * 0.5;   // small-angle rotation
+    const fx = dx * wc - dy * w, fy = dx * w + dy * wc;
+    const fl = fishL * 0.16, bx = ex - fx * fishL * 0.03, by = ey - fy * fishL * 0.03;
+    const p1x = bx + (fx * FIN_C + fy * FIN_S) * fl, p1y = by + (fy * FIN_C - fx * FIN_S) * fl;
+    const p2x = bx + (fx * FIN_C - fy * FIN_S) * fl, p2y = by + (fy * FIN_C + fx * FIN_S) * fl;
+    ctx.moveTo(x0 + bx * c - by * s, y0 + bx * s + by * c);
+    ctx.lineTo(x0 + p1x * c - p1y * s, y0 + p1x * s + p1y * c);
+    ctx.lineTo(x0 + p2x * c - p2y * s, y0 + p2x * s + p2y * c);
+    ctx.closePath();
+  }
+
+  function addBox(a) {
+    const c = Math.cos(a.h), s = Math.sin(a.h), hl = fishL / 2, hw = fishW / 2;
+    const ux = c * hl, uy = s * hl, vx = -s * hw, vy = c * hw;
+    ctx.moveTo(a.x + ux + vx, a.y + uy + vy);
+    ctx.lineTo(a.x + ux - vx, a.y + uy - vy);
+    ctx.lineTo(a.x - ux - vx, a.y - uy - vy);
+    ctx.lineTo(a.x - ux + vx, a.y - uy + vy);
+    ctx.closePath();
+  }
+
+  function addArrow(a) {
+    const c = Math.cos(a.h), s = Math.sin(a.h), hl = fishL / 2, hw = fishW / 2, tip = hl + fishL * 0.42;
+    ctx.moveTo(a.x + c * tip, a.y + s * tip);
+    ctx.lineTo(a.x + c * hl + s * hw, a.y + s * hl - c * hw);
+    ctx.lineTo(a.x + c * hl - s * hw, a.y + s * hl + c * hw);
+    ctx.closePath();
+  }
+
+  function draw(now) {
+    ctx.clearRect(0, 0, W, H);   // background colour and grid are CSS
     ctx.globalAlpha = 1;
+    ctx.drawImage(lamp, light.x - lampR, light.y - lampR, lampR * 2, lampR * 2);
+
+    const t = now - phaseStart;
+    const fade = phase === "formed" ? Math.max(0, 1 - t / 1200) : phase === "exit" ? 0 : 1;
+    if (fade > 0) {
+      // brightness level under the lamp (wander only)
+      const reach = lampR * 0.9;
+      for (const a of agents) {
+        if (phase !== "wander") { a.level = LEVELS - 1; continue; }
+        const d = Math.hypot(a.x - light.x, a.y - light.y);
+        a.level = Math.min(LEVELS - 1, Math.floor(Math.max(0, 1 - d / reach) * LEVELS));
+      }
+      const levelAlpha = (l) => (0.3 + 0.7 * (l + 1) / LEVELS) * fade;
+
+      // bodies: one fill per brightness level
+      ctx.fillStyle = "#d7dfe2";
+      for (let l = 0; l < LEVELS; l++) {
+        ctx.beginPath();
+        let any = false;
+        for (const a of agents) if (a.level === l) { addBody(a); any = true; }
+        if (any) { ctx.globalAlpha = levelAlpha(l) * 0.55; ctx.fill(); }
+      }
+
+      // boxes + head arrows: one stroke + one fill per (colour, level) group
+      drawOrder.sort((p, q) => (p.ci * LEVELS + p.level) - (q.ci * LEVELS + q.level));
+      ctx.lineWidth = 1.3;
+      for (let i = 0; i < drawOrder.length;) {
+        const a0 = drawOrder[i], ci = a0.ci, l = a0.level;
+        let j = i;
+        ctx.beginPath();
+        while (j < drawOrder.length && drawOrder[j].ci === ci && drawOrder[j].level === l) addBox(drawOrder[j++]);
+        ctx.strokeStyle = palette[ci];
+        ctx.globalAlpha = levelAlpha(l);
+        ctx.stroke();
+        ctx.beginPath();
+        for (let k = i; k < j; k++) addArrow(drawOrder[k]);
+        ctx.fillStyle = palette[ci];
+        ctx.globalAlpha = levelAlpha(l) * 0.8;
+        ctx.fill();
+        i = j;
+      }
+
+      // a few ID labels while searching
+      if (phase === "wander") {
+        ctx.font = `${Math.max(8, 9 * titleRect.width / 760)}px ui-monospace, Consolas, monospace`;
+        for (const a of agents) {
+          if (a.id % 11 !== 0 || a.level < 2) continue;
+          ctx.globalAlpha = levelAlpha(a.level) * 0.8;
+          ctx.fillStyle = palette[a.ci];
+          ctx.fillText(a.label, a.x + fishL * 0.7, a.y - fishL * 0.6);
+        }
+      }
+    }
 
     // iris ring during exit
     if (iris) {
-      const r = irisRadius(now);
+      ctx.globalAlpha = 1;
       ctx.strokeStyle = "rgba(230, 168, 60, 0.9)";
       ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.arc(iris.x, iris.y, r + 3, 0, Math.PI * 2);
+      ctx.arc(iris.x, iris.y, irisRadius(now) + 3, 0, Math.PI * 2);
       ctx.stroke();
     }
+  }
+
+  // The home page behind the overlay (with its playing video) loads only once the fish start
+  // gathering, so it does not compete with the opening for bandwidth and CPU.
+  const home = document.querySelector(".amd-home");
+  function loadHome() {
+    if (home && !home.src) home.src = home.dataset.src;
   }
 
   function setPhase(next, now) {
     if (phase === next) return;
     phase = next;
     phaseStart = now;
-    if (next === "gather") overlay.classList.add("is-gathering");
+    if (next === "gather") {
+      overlay.classList.add("is-gathering");
+      loadHome();
+    }
     if (next === "formed") {
       overlay.classList.add("is-formed");
       typeTagline();
@@ -446,8 +526,5 @@
   start = last = phaseStart = performance.now();
   raf = requestAnimationFrame(frame);
 
-  // Load the home page behind the overlay only after the wordmark, so they don't compete.
-  const home = document.querySelector(".amd-home");
-  const loadHome = () => { if (home && !home.src) home.src = home.dataset.src; };
-  wordmark.decode().then(() => { assignTargets(); loadHome(); }, finish);
+  wordmark.decode().then(assignTargets, finish);
 })();

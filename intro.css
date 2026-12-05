@@ -17,7 +17,11 @@ html.amadeus-intro::before {
   inset: 0;
   z-index: 9999;
   overflow: hidden;
-  background: #04070a;
+  /* background + faint arena grid (drawn by CSS, not per frame on the canvas) */
+  background:
+    linear-gradient(rgba(120, 190, 200, 0.05) 1px, transparent 1px) 50% 50% / 48px 48px,
+    linear-gradient(90deg, rgba(120, 190, 200, 0.05) 1px, transparent 1px) 50% 50% / 48px 48px,
+    #04070a;
   color: #cfe3e6;
   font-family: "Cascadia Mono", Consolas, ui-monospace, "SFMono-Regular", Menlo, monospace;
   cursor: crosshair;
