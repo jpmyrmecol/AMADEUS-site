@@ -38,7 +38,7 @@
   const enterBtn = overlay.querySelector(".amd-intro__enter");
   const skipBtn = overlay.querySelector(".amd-intro__skip");
 
-  let W = 0, H = 0, dpr = 1;
+  let W = 0, H = 0, ox = 0, oy = 0, dpr = 1;
   let titleRect = null;
   let agents = [];
   let targetsReady = false;
@@ -52,9 +52,14 @@
   const light = { x: 0, y: 0, tx: 0, ty: 0, user: false };
 
   function resize() {
+    // Size everything from the overlay's own box: in-app browsers (Slack, etc.) can report
+    // a window.innerHeight that differs from it, which stretched the canvas.
+    const view = overlay.getBoundingClientRect();
+    ox = view.left;
+    oy = view.top;
     dpr = Math.min(window.devicePixelRatio || 1, 2);
-    W = window.innerWidth;
-    H = window.innerHeight;
+    W = view.width;
+    H = view.height;
     canvas.width = Math.round(W * dpr);
     canvas.height = Math.round(H * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -62,8 +67,8 @@
     // (clip-path / transform) makes its box unreliable in iOS Safari.
     const box = title.getBoundingClientRect();
     titleRect = {
-      left: box.left,
-      top: box.top,
+      left: box.left - ox,
+      top: box.top - oy,
       width: box.width,
       height: box.width * WORDMARK_ASPECT,
     };
@@ -370,24 +375,24 @@
 
   overlay.addEventListener("pointermove", e => {
     light.user = true;
-    light.tx = e.clientX;
-    light.ty = e.clientY;
+    light.tx = e.clientX - ox;
+    light.ty = e.clientY - oy;
   });
   overlay.addEventListener("pointerdown", e => {
     if (e.target === skipBtn) return;
     light.user = true;
-    light.tx = e.clientX;
-    light.ty = e.clientY;
+    light.tx = e.clientX - ox;
+    light.ty = e.clientY - oy;
     if (phase === "wander") gatherRequested = true;
-    else if (phase === "formed" && overlay.classList.contains("is-ready") && e.target !== enterBtn) enter(e.clientX, e.clientY);
+    else if (phase === "formed" && overlay.classList.contains("is-ready") && e.target !== enterBtn) enter(e.clientX - ox, e.clientY - oy);
   });
   enterBtn.addEventListener("click", () => {
     const r = enterBtn.getBoundingClientRect();
-    enter(r.left + r.width / 2, r.top + r.height / 2);
+    enter(r.left + r.width / 2 - ox, r.top + r.height / 2 - oy);
   });
   skipBtn.addEventListener("click", finish);
   window.addEventListener("keydown", onKey);
-  window.addEventListener("resize", resize);
+  new ResizeObserver(resize).observe(overlay);
   reducedMotion.addEventListener("change", onMotionPreferenceChange);
 
   // Start at once; the wordmark only matters when the animals gather.
