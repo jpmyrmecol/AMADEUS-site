@@ -140,6 +140,8 @@
         arrived: false,
         id: i + 1,
         ph: Math.random() * Math.PI * 2,
+        eff: 0,          // swimming effort 0..1 (fleeing / gathering), drives tail-beat rate and amplitude
+        burst: false,
       };
     });
   }
@@ -183,7 +185,10 @@
     }
 
     for (const a of agents) {
-      a.ph += dt * (2.5 + Math.min(a.speed, 150) * 0.12);   // tail beats faster when swimming fast
+      // calm cruising beats slowly; fleeing the light or gathering beats hard and fast
+      a.eff += ((a.burst ? 1 : 0) - a.eff) * Math.min(1, dt * 6);
+      a.burst = false;
+      a.ph += dt * (3 + Math.min(a.speed, 120) * 0.05 + a.eff * 20);
       if (phase === "wander") {
         // correlated random walk with stop-and-go, fleeing the lamp
         if (now < a.pauseUntil) { a.speed *= 0.85; }
@@ -199,6 +204,7 @@
           a.h += angleDiff(a.h, Math.atan2(dy, dx)) * dt * 6;
           a.speed = Math.max(a.speed, 140 * (1 - d / 170) + 40);
           a.pauseUntil = 0;
+          a.burst = true;
         }
         // keep inside the viewport
         const m = 30;
@@ -221,6 +227,7 @@
           const diff = angleDiff(a.h, Math.atan2(dy, dx));
           a.h += Math.max(-turnMax, Math.min(turnMax, diff));
           a.speed = Math.min(900, Math.max(80, d * 2.6));
+          a.burst = true;
         }
       }
       a.x += Math.cos(a.h) * a.speed * dt;
@@ -231,8 +238,8 @@
   // Slender teardrop fish; the rear of the body undulates and the tail fin follows the spine.
   const FISH_N = 16;
   const spine = Array.from({ length: FISH_N + 1 }, () => ({ x: 0, y: 0, half: 0 }));
-  function drawFish(L, W, phase) {
-    const amp = W * 0.32;
+  function drawFish(L, W, phase, eff) {
+    const amp = W * (0.26 + 0.14 * eff);
     for (let i = 0; i <= FISH_N; i++) {
       const t = i / FISH_N;                        // 0 = nose, 1 = tail root
       const bend = Math.max(0, t - 0.35) / 0.65;   // front stays rigid
@@ -272,7 +279,7 @@
     ctx.rotate(a.h);
     ctx.globalAlpha = alpha * 0.55;
     ctx.fillStyle = "#d7dfe2";
-    drawFish(L, Wd, a.ph);
+    drawFish(L, Wd, a.ph, a.eff);
     ctx.globalAlpha = alpha;
     ctx.strokeStyle = a.color;
     ctx.fillStyle = a.color;
