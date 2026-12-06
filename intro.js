@@ -10,8 +10,10 @@
   const WORDMARK_SRC = "/assets/wordmark_intro.webp";
   const WORDMARK_ASPECT = 429 / 1200;
   const WANDER_MS = 2500;            // searching
-  const GATHER_MS = 1500;            // gathering; the fish fade out over exactly this time
-  const LOGO_DELAY_MS = 1000;        // the wordmark's fade-in (same length) starts this much later
+  // Gather timeline (from the moment the fish start gathering). Both fades last GATHER_MS.
+  const GATHER_MS = 1500;            // length of each fade
+  const FISH_FADE_DELAY_MS = 500;    // the fish start fading out this long after the gather begins
+  const LOGO_DELAY_MS = 1000;        // the wordmark starts fading in this long after the gather begins
   // One easing for both: the fish fade out along its mirror, the wordmark fades in along it.
   const GATHER_EASE = [0.5, 0, 0.75, 0.55];
   const EXIT_MS = 1000;
@@ -360,7 +362,9 @@
 
     const t = now - phaseStart;
     // fish fade out exactly as the wordmark fades in (same curve), and are gone once it is complete
-    const fade = phase === "wander" ? 1 : phase === "gather" ? 1 - gatherEase(Math.min(1, t / GATHER_MS)) : 0;
+    const fade = phase === "wander" ? 1
+      : phase === "gather" ? 1 - gatherEase(Math.min(1, Math.max(0, t - FISH_FADE_DELAY_MS) / GATHER_MS))
+      : 0;
     if (fade > 0) {
       // brightness level under the lamp (wander only)
       const reach = lampR * 0.9;
