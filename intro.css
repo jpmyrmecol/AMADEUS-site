@@ -61,17 +61,14 @@ html.amadeus-intro::before {
   width: 100%;
   height: auto;
   opacity: 0;
-  transform: scale(1.04);
-  -webkit-clip-path: inset(0 100% 0 0);
-  clip-path: inset(0 100% 0 0);
-  transition: opacity 0.9s ease, transform 1.4s cubic-bezier(.2, .7, .2, 1),
-    -webkit-clip-path 1.1s cubic-bezier(.6, 0, .2, 1), clip-path 1.1s cubic-bezier(.6, 0, .2, 1);
+  transform: scale(1.03);
 }
-.amd-intro.is-formed .amd-intro__wordmark {
+/* Fades in while the fish gather and is fully shown as they arrive (--amd-gather is set by intro.js). */
+.amd-intro.is-gathering .amd-intro__wordmark {
   opacity: 1;
   transform: none;
-  -webkit-clip-path: inset(0 0 0 0);
-  clip-path: inset(0 0 0 0);
+  transition: opacity var(--amd-gather, 1.5s) cubic-bezier(.5, 0, .75, .55),   /* builds up as the fish close in */
+    transform var(--amd-gather, 1.5s) cubic-bezier(.2, .7, .2, 1);
 }
 
 /* Out of flow, so the title box is exactly the wordmark and does not shift while the tagline types. */

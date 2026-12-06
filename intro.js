@@ -9,8 +9,8 @@
   const HOME = JP ? "/jp/" : "/";   // /jp/amadeus/ opens the Japanese home page
   const WORDMARK_SRC = "/assets/wordmark_intro.webp";
   const WORDMARK_ASPECT = 429 / 1200;
-  const WANDER_MS = 3000;            // searching
-  const GATHER_MAX_MS = 1400;        // gathering takes ~1 s; this is only a ceiling
+  const WANDER_MS = 2500;            // searching
+  const GATHER_MS = 1500;            // gathering; the wordmark fades in over exactly this time
   const EXIT_MS = 1000;
   const BEAT_PER_SPEED = 0.12;   // rad/s of tail beat per px/s of swimming speed (60 px/s ≈ 1.1 Hz)
   const BEAT_MAX = 24;           // ≈ 3.8 Hz: the readable ceiling, used while gathering
@@ -21,6 +21,7 @@
 
   const overlay = document.createElement("div");
   overlay.className = "amd-intro";
+  overlay.style.setProperty("--amd-gather", `${GATHER_MS}ms`);
   overlay.setAttribute("role", "dialog");
   overlay.setAttribute("aria-label", "AMADEUS");
   overlay.innerHTML = `
@@ -66,7 +67,7 @@
     canvas.height = Math.round(H * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     // Measure the untransformed title box, not the wordmark image: the image's reveal
-    // (clip-path / transform) makes its box unreliable in iOS Safari.
+    // (transform) makes its box unreliable in iOS Safari.
     const box = title.getBoundingClientRect();
     titleRect = {
       left: box.left - ox,
@@ -144,7 +145,7 @@
         speed: 50 * vigor,
         cruise: (45 + Math.random() * 30) * vigor,
         pauseUntil: 0,
-        delay: Math.random() * 150,
+        delay: Math.random() * 300,
         arrived: false,
         ph: Math.random() * Math.PI * 2,
         beat: 0,         // tail-beat rate (rad/s), smoothed
@@ -183,10 +184,9 @@
 
     if (phase === "wander" && targetsReady && t > WANDER_MS) setPhase("gather", now);   // fixed time, taps do not hurry it
     if (phase === "gather") {
-      // measured from the gather's own start (t above still holds the search's elapsed time
-      // when the gather begins on this same frame)
-      const done = agents.every(a => a.arrived);
-      if (done || now - phaseStart > GATHER_MAX_MS) setPhase("formed", now);
+      // fixed length, measured from the gather's own start (t above still holds the search's
+      // elapsed time on the frame the gather begins), so it ends with the wordmark's fade-in
+      if (now - phaseStart >= GATHER_MS) setPhase("formed", now);
     }
 
     for (const a of agents) {
@@ -224,16 +224,16 @@
         if (phase === "gather" && t < a.delay) {
           a.speed *= 0.9;
         } else if (d < 14) {
-          a.x += dx * Math.min(1, dt * 16);
-          a.y += dy * Math.min(1, dt * 16);
+          a.x += dx * Math.min(1, dt * 12);
+          a.y += dy * Math.min(1, dt * 12);
           a.speed = 0;
           if (d < 1) a.arrived = true;
           continue;
         } else {
-          const turnMax = 16 * dt;
+          const turnMax = 12 * dt;
           const diff = angleDiff(a.h, Math.atan2(dy, dx));
           a.h += Math.max(-turnMax, Math.min(turnMax, diff));
-          a.speed = Math.min(2000, Math.max(120, d * 6)) * (0.75 + 0.25 * a.vigor);
+          a.speed = Math.min(1200, Math.max(90, d * 3.3)) * (0.75 + 0.25 * a.vigor);
         }
       }
       a.x += Math.cos(a.h) * a.speed * dt;
