@@ -17,11 +17,7 @@ html.amadeus-intro::before {
   inset: 0;
   z-index: 9999;
   overflow: hidden;
-  /* background + faint arena grid (drawn by CSS, not per frame on the canvas) */
-  background:
-    linear-gradient(rgba(120, 190, 200, 0.05) 1px, transparent 1px) 50% 50% / 48px 48px,
-    linear-gradient(90deg, rgba(120, 190, 200, 0.05) 1px, transparent 1px) 50% 50% / 48px 48px,
-    #04070a;
+  background: #04070a;
   color: #cfe3e6;
   font-family: "Cascadia Mono", Consolas, ui-monospace, "SFMono-Regular", Menlo, monospace;
   cursor: crosshair;
@@ -40,15 +36,13 @@ html.amadeus-intro::before {
   display: block;
 }
 
-/* scanlines + vignette */
+/* vignette */
 .amd-intro::after {
   content: "";
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background:
-    repeating-linear-gradient(to bottom, rgba(255, 255, 255, 0.025) 0 1px, transparent 1px 3px),
-    radial-gradient(ellipse at center, transparent 45%, rgba(0, 0, 0, 0.75) 100%);
+  background: radial-gradient(ellipse at center, transparent 45%, rgba(0, 0, 0, 0.75) 100%);
 }
 
 .amd-intro__title {
@@ -79,20 +73,6 @@ html.amadeus-intro::before {
   -webkit-clip-path: inset(0 0 0 0);
   clip-path: inset(0 0 0 0);
 }
-/* Glow behind the wordmark (a gradient, not a filter: filters on the image break in iOS Safari). */
-.amd-intro__title::before {
-  content: "";
-  position: absolute;
-  left: -8%;
-  right: -8%;
-  top: -18%;
-  height: 80%;
-  background: radial-gradient(ellipse at 50% 55%, rgba(60, 130, 255, 0.28), rgba(255, 40, 80, 0.10) 45%, transparent 70%);
-  opacity: 0;
-  transition: opacity 1.4s ease 0.3s;
-  pointer-events: none;
-}
-.amd-intro.is-formed .amd-intro__title::before { opacity: 1; }
 
 /* Out of flow, so the title box is exactly the wordmark and does not shift while the tagline types. */
 .amd-intro__tagline {
