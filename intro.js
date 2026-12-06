@@ -11,7 +11,7 @@
   const WORDMARK_ASPECT = 429 / 1200;
   const WANDER_MS = 2500;            // searching
   const GATHER_MS = 1500;            // gathering; the fish fade out over exactly this time
-  const LOGO_DELAY_MS = 500;         // the wordmark's fade-in (same length) starts this much later
+  const LOGO_DELAY_MS = 1000;        // the wordmark's fade-in (same length) starts this much later
   // One easing for both: the fish fade out along its mirror, the wordmark fades in along it.
   const GATHER_EASE = [0.5, 0, 0.75, 0.55];
   const EXIT_MS = 1000;
