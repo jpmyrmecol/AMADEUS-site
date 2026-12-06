@@ -11,6 +11,8 @@
   const WORDMARK_ASPECT = 429 / 1200;
   const WANDER_MS = 2500;            // searching
   const GATHER_MS = 1500;            // gathering; the wordmark fades in over exactly this time
+  // One easing for both: the wordmark fades in along it, the fish fade out along its mirror.
+  const GATHER_EASE = [0.5, 0, 0.75, 0.55];
   const EXIT_MS = 1000;
   const BEAT_PER_SPEED = 0.12;   // rad/s of tail beat per px/s of swimming speed (60 px/s ≈ 1.1 Hz)
   const BEAT_MAX = 24;           // ≈ 3.8 Hz: the readable ceiling, used while gathering
@@ -22,6 +24,7 @@
   const overlay = document.createElement("div");
   overlay.className = "amd-intro";
   overlay.style.setProperty("--amd-gather", `${GATHER_MS}ms`);
+  overlay.style.setProperty("--amd-gather-ease", `cubic-bezier(${GATHER_EASE.join(",")})`);
   overlay.setAttribute("role", "dialog");
   overlay.setAttribute("aria-label", "AMADEUS");
   overlay.innerHTML = `
@@ -354,7 +357,8 @@
     ctx.drawImage(lamp, light.x - lampR, light.y - lampR, lampR * 2, lampR * 2);
 
     const t = now - phaseStart;
-    const fade = phase === "formed" ? Math.max(0, 1 - t / 1200) : phase === "exit" ? 0 : 1;
+    // fish fade out exactly as the wordmark fades in (same curve), and are gone once it is complete
+    const fade = phase === "wander" ? 1 : phase === "gather" ? 1 - gatherEase(Math.min(1, t / GATHER_MS)) : 0;
     if (fade > 0) {
       // brightness level under the lamp (wander only)
       const reach = lampR * 0.9;
@@ -410,6 +414,18 @@
   const home = document.querySelector(".amd-home");
   function loadHome() {
     if (home && !home.src) home.src = home.dataset.src;
+  }
+
+  // CSS cubic-bezier(x1, y1, x2, y2) timing function: progress x (0..1) -> output y.
+  function gatherEase(x) {
+    const [x1, y1, x2, y2] = GATHER_EASE;
+    const bez = (t, a, b) => 3 * a * t * (1 - t) * (1 - t) + 3 * b * t * t * (1 - t) + t * t * t;
+    let lo = 0, hi = 1, u = x;
+    for (let i = 0; i < 20; i++) {          // bisection on x(u) = x
+      if (bez(u, x1, x2) < x) lo = u; else hi = u;
+      u = (lo + hi) / 2;
+    }
+    return bez(u, y1, y2);
   }
 
   function setPhase(next, now) {

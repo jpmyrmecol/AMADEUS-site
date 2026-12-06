@@ -63,11 +63,11 @@ html.amadeus-intro::before {
   opacity: 0;
   transform: scale(1.03);
 }
-/* Fades in while the fish gather and is fully shown as they arrive (--amd-gather is set by intro.js). */
+/* Fades in while the fish gather and is fully shown as they arrive (--amd-gather and --amd-gather-ease are set by intro.js). */
 .amd-intro.is-gathering .amd-intro__wordmark {
   opacity: 1;
   transform: none;
-  transition: opacity var(--amd-gather, 1.5s) cubic-bezier(.5, 0, .75, .55),   /* builds up as the fish close in */
+  transition: opacity var(--amd-gather, 1.5s) var(--amd-gather-ease, ease),   /* builds up as the fish close in */
     transform var(--amd-gather, 1.5s) cubic-bezier(.2, .7, .2, 1);
 }
 
