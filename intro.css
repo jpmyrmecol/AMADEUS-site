@@ -63,12 +63,12 @@ html.amadeus-intro::before {
   opacity: 0;
   transform: scale(1.03);
 }
-/* Fades in while the fish gather and is fully shown as they arrive (--amd-gather and --amd-gather-ease are set by intro.js). */
+/* Fades in while the fish gather, starting --amd-logo-delay after them (all three variables are set by intro.js). */
 .amd-intro.is-gathering .amd-intro__wordmark {
   opacity: 1;
   transform: none;
-  transition: opacity var(--amd-gather, 1.5s) var(--amd-gather-ease, ease),   /* builds up as the fish close in */
-    transform var(--amd-gather, 1.5s) cubic-bezier(.2, .7, .2, 1);
+  transition: opacity var(--amd-gather, 1.5s) var(--amd-gather-ease, ease) var(--amd-logo-delay, 0s),
+    transform var(--amd-gather, 1.5s) cubic-bezier(.2, .7, .2, 1) var(--amd-logo-delay, 0s);
 }
 
 /* Out of flow, so the title box is exactly the wordmark and does not shift while the tagline types. */

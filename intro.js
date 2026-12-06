@@ -10,8 +10,9 @@
   const WORDMARK_SRC = "/assets/wordmark_intro.webp";
   const WORDMARK_ASPECT = 429 / 1200;
   const WANDER_MS = 2500;            // searching
-  const GATHER_MS = 1500;            // gathering; the wordmark fades in over exactly this time
-  // One easing for both: the wordmark fades in along it, the fish fade out along its mirror.
+  const GATHER_MS = 1500;            // gathering; the fish fade out over exactly this time
+  const LOGO_DELAY_MS = 500;         // the wordmark's fade-in (same length) starts this much later
+  // One easing for both: the fish fade out along its mirror, the wordmark fades in along it.
   const GATHER_EASE = [0.5, 0, 0.75, 0.55];
   const EXIT_MS = 1000;
   const BEAT_PER_SPEED = 0.12;   // rad/s of tail beat per px/s of swimming speed (60 px/s ≈ 1.1 Hz)
@@ -24,6 +25,7 @@
   const overlay = document.createElement("div");
   overlay.className = "amd-intro";
   overlay.style.setProperty("--amd-gather", `${GATHER_MS}ms`);
+  overlay.style.setProperty("--amd-logo-delay", `${LOGO_DELAY_MS}ms`);
   overlay.style.setProperty("--amd-gather-ease", `cubic-bezier(${GATHER_EASE.join(",")})`);
   overlay.setAttribute("role", "dialog");
   overlay.setAttribute("aria-label", "AMADEUS");
@@ -189,7 +191,7 @@
     if (phase === "gather") {
       // fixed length, measured from the gather's own start (t above still holds the search's
       // elapsed time on the frame the gather begins), so it ends with the wordmark's fade-in
-      if (now - phaseStart >= GATHER_MS) setPhase("formed", now);
+      if (now - phaseStart >= GATHER_MS + LOGO_DELAY_MS) setPhase("formed", now);   // wordmark complete
     }
 
     for (const a of agents) {
