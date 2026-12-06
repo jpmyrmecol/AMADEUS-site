@@ -9,7 +9,7 @@
   const HOME = JP ? "/jp/" : "/";   // /jp/amadeus/ opens the Japanese home page
   const WORDMARK_SRC = "/assets/wordmark_intro.webp";
   const WORDMARK_ASPECT = 429 / 1200;
-  const WANDER_MS = 2500;            // searching
+  const WANDER_MS = 3000;            // searching
   // Gather timeline (from the moment the fish start gathering). Both fades last GATHER_MS.
   const GATHER_MS = 1500;            // length of each fade
   const FISH_FADE_DELAY_MS = 500;    // the fish start fading out this long after the gather begins
