@@ -146,8 +146,6 @@
         pauseUntil: 0,
         delay: Math.random() * 450,
         arrived: false,
-        id: i + 1,
-        label: String(i + 1).padStart(3, "0"),
         ph: Math.random() * Math.PI * 2,
         beat: 0,         // tail-beat rate (rad/s), smoothed
       };
@@ -391,17 +389,6 @@
         ctx.globalAlpha = levelAlpha(l) * 0.8;
         ctx.fill();
         i = j;
-      }
-
-      // a few ID labels while searching
-      if (phase === "wander") {
-        ctx.font = `${Math.max(8, 9 * titleRect.width / 760)}px ui-monospace, Consolas, monospace`;
-        for (const a of agents) {
-          if (a.id % 11 !== 0 || a.level < 2) continue;
-          ctx.globalAlpha = levelAlpha(a.level) * 0.8;
-          ctx.fillStyle = palette[a.ci];
-          ctx.fillText(a.label, a.x + fishL * 0.7, a.y - fishL * 0.6);
-        }
       }
     }
 
